@@ -5,6 +5,7 @@ from math import *
 from geopy.geocoders import Nominatim
 from satellite_tle import fetch_tle_from_celestrak
 from skyfield.api import load, EarthSatellite
+import requests
 
 from geometry import *
 from gis import *
@@ -82,7 +83,13 @@ def geometry_calc():
     norad_id = satcat_dict[satellite]['NORAD_CAT_ID']
     print("Selected satellite: " + satellite + ", " + "NORAD ID: " + norad_id)
     ##grab satellite tle
-    tle = fetch_tle_from_celestrak(norad_id)
+    # tle = fetch_tle_from_celestrak(norad_id)
+    # grab satellite tle
+    url = "https://celestrak.org/NORAD/elements/gp.php"
+    params = {"CATNR": norad_id,"FORMAT": "TLE",}
+    response = requests.get(url, params=params, timeout=15)
+    tle = response.text.splitlines()
+
     ## Parse date/time info
     date = date_box.get()
     time = time_box.get()

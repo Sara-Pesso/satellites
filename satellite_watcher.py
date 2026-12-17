@@ -1,3 +1,13 @@
+### USER DEFAULTS (for testing purposes!)
+
+address_default = "6594 Esmont Road Keene VA 22946"
+start_time = 110500 # UTC
+start_date = 20261219
+end_time = 111100 # UTC
+end_date = 20261219
+sat_default = "ISS (ZARYA)"
+
+#########################################################################################
 import earthpy as ep
 import geopandas as gp
 import os
@@ -8,9 +18,10 @@ from matplotlib.animation import FuncAnimation
 import tkinter as tk
 from tkinter import ttk
 from csv import DictReader
+import requests
 from math import *
 from geopy.geocoders import Nominatim
-from satellite_tle import fetch_tle_from_celestrak
+from satellite_tle import fetch_all_tles, fetch_latest_tles
 from skyfield.api import load, EarthSatellite
 from geometry import *
 from gis import *
@@ -77,7 +88,7 @@ satellite_list = list(satcat_dict.keys())
 
 def create_satellite_dropdown(root_window):
     combo = ttk.Combobox(root_window, value=satellite_list)
-    combo.current(0)
+    combo.set(sat_default)
     
     def filter_options(event):
         value = event.widget.get()
@@ -102,8 +113,13 @@ def geometry_calc():
     satellite = satellite_dropdown.get()
     norad_id = satcat_dict[satellite]['NORAD_CAT_ID']
     print("Selected satellite: " + satellite + ", " + "NORAD ID: " + norad_id)
+
     ##grab satellite tle
-    tle = fetch_tle_from_celestrak(norad_id)
+    url = "https://celestrak.org/NORAD/elements/gp.php"
+    params = {"CATNR": norad_id,"FORMAT": "TLE",}
+    response = requests.get(url, params=params, timeout=15)
+    tle = response.text.splitlines()
+
     ## Parse date/time info
     sdate = sdate_box.get()
     stime = stime_box.get()
@@ -119,6 +135,7 @@ def geometry_calc():
     ## Satellite position
     position = sat_obj.at(datetime)
     ecef = position.itrf_xyz()##ECEF = Earth centered, Earth frame
+    print(ecef)
 
     ## Grab the ECEF Cartesian coordinates from the satellite's propagator
     xs, ys, zs = ecef.km[0], ecef.km[1], ecef.km[2]
@@ -161,8 +178,15 @@ def view_window():
     satellite = satellite_dropdown.get()
     norad_id = satcat_dict[satellite]['NORAD_CAT_ID']
     print("Selected satellite: " + satellite + ", " + "NORAD ID: " + norad_id)
+    
     ##grab satellite tle
-    tle = fetch_tle_from_celestrak(norad_id)
+    url = "https://celestrak.org/NORAD/elements/gp.php"
+    params = {
+        "CATNR": norad_id,
+        "FORMAT": "TLE",}
+    response = requests.get(url, params=params, timeout=15)
+    tle = response.text.splitlines()
+
     ## Parse date/time info
     sdate = sdate_box.get()
     stime = stime_box.get()
@@ -180,6 +204,8 @@ def view_window():
     total_interval = round((edatetime-sdatetime)*24*60*60)
 
     ##Skyfield satellite object
+    print(tle[1])
+    print(tle[2])
     sat_obj = EarthSatellite(tle[1], tle[2], satellite_dropdown.get(), ts)
 
     geometry_info_dict = {}
@@ -188,6 +214,7 @@ def view_window():
         ## Satellite position at interval time s
         position = sat_obj.at(ts.utc(syear, smonth, sday, shour, sminute, ssecond+s))
         ecef = position.itrf_xyz()##ECEF = Earth centered, Earth frame
+        print(ecef)
 
         ## Grab the ECEF Cartesian coordinates from the satellite's propagator
         xs, ys, zs = ecef.km[0], ecef.km[1], ecef.km[2]
@@ -247,7 +274,7 @@ if __name__ == '__main__':
     ## -------- USER INPUTS -----------------------------------
     ##Address text input (Entry/Text)
     tk.Label(root, text = "Enter Address:").grid(row = 1)
-    address_box = tk.Entry()
+    address_box = tk.Entry(root, textvariable=tk.StringVar(value =str(address_default)))
     address_box.grid(row = 1, column = 1)
     address_button = tk.Button(root, text = "Set Address", command = address_func)
     address_button.grid(row = 1, column = 2)
@@ -261,28 +288,28 @@ if __name__ == '__main__':
 
     ##Select Start Time (Entry/Text)
     tk.Label(root, text = "Enter Start Time (HHMMSS [24-HR]):").grid(row = 3)
-    stime_box = tk.Entry()
+    stime_box = tk.Entry(root, textvariable=tk.StringVar(value =str(start_time)))
     stime_box.grid(row = 3, column = 1)
     stime_button = tk.Button(root, text = "Set Start Time", command = stime_func)
     stime_button.grid(row = 3, column = 2)
 
     ##Select Start Date (Entry)
     tk.Label(root, text = "Enter Start Date (YYYYMMDD):").grid(row = 4)
-    sdate_box = tk.Entry()
+    sdate_box = tk.Entry(root, textvariable=tk.StringVar(value =str(start_date)))
     sdate_box.grid(row = 4, column = 1)
     sdate_button = tk.Button(root, text = "Set Start Date", command = sdate_func)
     sdate_button.grid(row = 4, column = 2)
 
     ##Select End Time (Entry/Text)
     tk.Label(root, text = "Enter End Time (HHMMSS [24-HR]):").grid(row = 5)
-    etime_box = tk.Entry()
+    etime_box = tk.Entry(root, textvariable=tk.StringVar(value =str(end_time)))
     etime_box.grid(row = 5, column = 1)
     etime_button = tk.Button(root, text = "Set End Time", command = etime_func)
     etime_button.grid(row = 5, column = 2)
 
     ##Select End Date (Entry)
     tk.Label(root, text = "Enter End Date (YYYYMMDD):").grid(row = 6)
-    edate_box = tk.Entry()
+    edate_box = tk.Entry(root, textvariable=tk.StringVar(value =str(end_date)))
     edate_box.grid(row = 6, column = 1)
     edate_button = tk.Button(root, text = "Set End Date", command = edate_func)
     edate_button.grid(row = 6, column = 2)
