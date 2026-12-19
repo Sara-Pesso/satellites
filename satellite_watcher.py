@@ -6,6 +6,7 @@ start_date = 20261219
 end_time = 111100 # UTC
 end_date = 20261219
 sat_default = "ISS (ZARYA)"
+sat_int = 1 # sec
 
 #########################################################################################
 import earthpy as ep
@@ -316,7 +317,7 @@ if __name__ == '__main__':
 
     ##Select Time Step (s) (Entry/Text)
     tk.Label(root, text = "Enter Time Step (seconds):").grid(row = 7)
-    iter_box = tk.Entry()
+    iter_box = tk.Entry(root, textvariable=tk.StringVar(value =str(sat_int)))
     iter_box.grid(row = 7, column = 1)
     iter_button = tk.Button(root, text = "Set Time Step", command = iter_func)
     iter_button.grid(row = 7, column = 2)
