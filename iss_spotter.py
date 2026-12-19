@@ -1,7 +1,6 @@
 ## libraries
-from csv import reader, DictReader
+from csv import DictReader
 from math import *
-from satellite_tle import fetch_tle_from_celestrak
 import tkinter as tk
 from tkinter import ttk
 from geopy.geocoders import Nominatim
