@@ -25,6 +25,17 @@ import requests
 from geometry import *
 from gis import *
 
+import os
+from pathlib import Path
+
+######
+# Get the directory containing the current script
+script_dir = Path(__file__).resolve().parent
+
+# Change the working directory to that folder
+os.chdir(script_dir)
+######
+
 re = 6378 # km; radius of Earth (assuming spherical Earth)
 
 def address_func(address_input): 
@@ -48,18 +59,8 @@ def address_func(address_input):
     print("Address set!")
     return float(lat), float(lon)
 
-## Create a dictionary with Celestrak Satellite catalogue info (downloaded as csv from: https://celestrak.org/satcat/search.php)
-satcat_dict = {}
-with open('satcat.csv', 'r') as file:
-    csv_reader = DictReader(file)
-    for row in csv_reader:
-        satcat_dict[row[list(row.keys())[0]]] = row
-
-## User select satellite from the list or enter the satelite name
-satellite_list = list(satcat_dict.keys())
-
-def geometry_calc():
-    ## Grab satellite norad id
+def grab_tle():
+## Grab satellite norad id
     norad_id = satcat_dict[sat_name_str]['NORAD_CAT_ID']
     print("Selected satellite: " + sat_name_str + ", " + "NORAD ID: " + norad_id)
 
@@ -75,12 +76,33 @@ def geometry_calc():
     print("Satellite TLE")
     print(tle[1], tle[2])
 
+    return tle
+
+def tle_parser_kepler():
+    # epoch = #t_0
+    return
+
+## Create a dictionary with Celestrak Satellite catalogue info (downloaded as csv from: https://celestrak.org/satcat/search.php)
+satcat_dict = {}
+with open('satcat.csv', 'r') as file:
+    csv_reader = DictReader(file)
+    for row in csv_reader:
+        satcat_dict[row[list(row.keys())[0]]] = row
+
+## User select satellite from the list or enter the satelite name
+satellite_list = list(satcat_dict.keys())
+
+def geometry_calc():
+
+    tle = grab_tle()
+
     ## Parse date/time info
     ts = load.timescale()
     print("Date/Time:", year, month, day, hour, minute, second)
     datetime = ts.utc(year, month, day, hour, minute, second)
 
     ## Skyfield satellite object
+    ## Uses the SGP4 propogator 
     sat_obj = EarthSatellite(tle[1], tle[2], sat_name_str, ts)
 
     ## Satellite position

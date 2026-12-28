@@ -26,9 +26,20 @@ sat_int = 1 # sec
 
 #########################################################################################
 
+from csv import DictReader
 import requests
 from datetime import date
 from pathlib import Path
+import os
+from math import *
+
+## ===========================================
+# Get the directory containing the current script
+script_dir = Path(__file__).resolve().parent
+
+# Change the working directory to that folder
+os.chdir(script_dir)
+## ============================================
 
 #########################################################################################
 # 1. pull tle from celestrak
@@ -48,6 +59,8 @@ def get_celestrak_tle(norad_id):
         response = requests.get(url, params=params, timeout=15)
         tle = response.text.splitlines()
         tle_data = response.text.strip()
+
+
         with open(tle_file, "w", encoding="utf-8") as file:
             file.write(tle_data + "\n")
 
@@ -62,6 +75,7 @@ def get_celestrak_tle(norad_id):
 
 
 # 2. parse the tle(s)
+d2r = pi/180 # degree to radian
 def tle_parser(tle_list):
     satellite_list = []
     for i in range(0, len(tle_list), 3):
@@ -69,13 +83,29 @@ def tle_parser(tle_list):
                 "name": tle_list[i],
                 "line1": tle_list[i+1],
                 "line2": tle_list[i+2],
-                # Example: slicing Line 2 for specific orbital elements
+
+                # Line 1 Kepler orbital elements
+
+                "epoch" : float(tle_list[i+1][18:32]), #example, columns 18-32   
+                
+                # Line 2 Kepler orbital elements
+
                 "inclination_deg": float(tle_list[i+2][8:16]),
+                "inclination_rad": sat_tle_dict["inclination_deg"]*d2r,
+
                 "raan_deg": float(tle_list[i+2][17:25]),
+                "raan_rad": sat_tle_dict["raan_deg"]*d2r, 
+
                 "eccentricity": float("0." + tle_list[i+2][26:33].strip()),
+
                 "arg_perigee_deg": float(tle_list[i+2][34:42]),
+                "arg_perigee_rad": sat_tle_dict["arg_perigee_deg"]*d2r,
+
                 "mean_anomaly_deg": float(tle_list[i+2][43:51]),
+                "mean_anomaly_rad": sat_tle_dict["mean_anomaly_deg"]*d2r,
+
                 "mean_motion_revs_per_day": float(tle_list[i+2][52:63]),
+                "mean_motion_rads_per_sec": sat_tle_dict["mean_motion_revs_per_day"]*2*pi/84600
             }
 
         satellite_list.append(sat_tle_dict)
@@ -86,11 +116,32 @@ def tle_parser(tle_list):
     else:
         return satellite_list
 
+def epoch_to_datetime(epoch):
+    year = int(str(epoch)[:2])
+    # TODO
+    return
 
+mu = 398600.4418 #km^3/s^2; Earth's gravatational parameter
+def propogate_kepler(sat_tle_dict, t):
+    # Parsed TLE orbital elements
+    n = sat_tle_dict["mean_motion_rads_per_sec"]
+    t0 = sat_tle_dict["epoch"]
+    M0 = sat_tle_dict["mean_motion_rads_per_sec"]
+    delta_t = t - t0
+
+    # 1. Semi-major axis at time t
+    a = (mu/n**2)**(1/3)
+    # 2. Mean anomaly at time t
+    M_t = (M0 + n*delta_t) % (2*pi)
+
+    # Newton-Raphson iteration
+    # 1. Initial guess: E0 = M (for near circular orbits (our assumption) this converges in 2-4 iterations)
+    E0 = M
+    return
+
+### =========================================================================================================================================
 ## Test
 
 tle = get_celestrak_tle(norad_id = norad_id)
-
 dict_ = tle_parser(tle)
-
 print(dict_)
