@@ -32,6 +32,7 @@ from datetime import date
 from pathlib import Path
 import os
 from math import *
+from datetime import datetime, timezone
 
 ## ===========================================
 # Get the directory containing the current script
@@ -118,8 +119,11 @@ def tle_parser(tle_list):
 
 def epoch_to_datetime(epoch):
     year = int(str(epoch)[:2])
-    # TODO
-    return
+    year = 2000 + year if year < 57 else 1900 + year
+    day = float(str(epoch)[2:]) # day of the year
+    # 1/1 is 1.0, so subtract 1
+    sec = (day - 1)*86400 # second of the year
+    return datetime(year, 1, 1, tzinfo=timezone.utc).timestamp() + sec # seconds into the epoch year (ex., seconds past 0000 1/1/2026 UTC)
 
 mu = 398600.4418 #km^3/s^2; Earth's gravatational parameter
 def propogate_kepler(sat_tle_dict, t):
@@ -127,17 +131,27 @@ def propogate_kepler(sat_tle_dict, t):
     n = sat_tle_dict["mean_motion_rads_per_sec"]
     t0 = sat_tle_dict["epoch"]
     M0 = sat_tle_dict["mean_motion_rads_per_sec"]
-    delta_t = t - t0
+    e = sat_tle_dict["eccentricity"]
 
     # 1. Semi-major axis at time t
     a = (mu/n**2)**(1/3)
     # 2. Mean anomaly at time t
-    M_t = (M0 + n*delta_t) % (2*pi)
+    dt = t.timestamp() - t0
+    M = (M0 + n*dt) % (2*pi)
 
     # Newton-Raphson iteration
-    # 1. Initial guess: E0 = M (for near circular orbits (our assumption) this converges in 2-4 iterations)
-    E0 = M
-    return
+    # 3. Initial guess: E0 = M (for near circular orbits (our assumption) this converges in 2-4 iterations)
+    E0 = M 
+    for _ in range(100):
+       E1 = E0 - ((E0 - e*sin(E0) - M)/(1 - e*cos(E0)))
+       E0 -= E1
+       if abs(E1) < 1e-12:
+           break
+    return E0
+
+def tle_to_eci(sat_tle_dict):
+    
+
 
 ### =========================================================================================================================================
 ## Test
