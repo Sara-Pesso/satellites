@@ -149,8 +149,27 @@ def propogate_kepler(sat_tle_dict, t):
            break
     return E0
 
-def tle_to_eci(sat_tle_dict):
-    
+def tle_to_eci(sat_tle_dict, t):
+    # Parsed TLE orbital elements
+    t0 = sat_tle_dict["epoch"]
+    i = sat_tle_dict["inclination_rad"]
+    raan = sat_tle_dict["raan_rad"]
+    e = sat_tle_dict["eccentricity"]
+    argp = sat_tle_dict["arg_perigee_rad"]
+    M0 = sat_tle_dict["mean_motion_rads_per_sec"]
+    n = sat_tle_dict["mean_motion_rads_per_sec"]
+
+    # 1. Semi-major axis at time t
+    a = (mu/n**2)**(1/3)
+    # 2. Mean anomaly at time t
+    dt = t.timestamp() - t0
+    M = (M0 + n*dt) % (2*pi)
+
+    # 3. Kepler's Equation
+    E = propogate_kepler(sat_tle_dict, t)
+
+    # 4. 2-D orbital plane corrdinates 
+    nu = 
 
 
 ### =========================================================================================================================================
