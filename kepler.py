@@ -208,7 +208,24 @@ def gmst_rad(date: datetime):
     ) % 360.0
     return radians(gmst_deg)
 
-def obs_eci():
+# WGS84 constants
+mu = 398600.4418 #km^3/s^2; Earth's gravatational parameter
+re = 6378.137 # WGS84 Equatorial radius (km) 
+F_wgs84 = 1.0 / 298.257223563 # WGS84 Earth flattening
+E2_wgs84 =  F_wgs84 * (2.0 - F_wgs84)
+
+def obs_eci(lat, lon, alt, date):
+    lat = radians(lat)
+    lon = radians(lon)
+
+    # Prime vertical radius of curvature
+    n = re/sqrt(1 - E2_wgs84*sin(lat)**2)
+
+    # Geodetic (ECI) --> ECEF (km)
+    x = 
+    y = 
+    z = 
+
 
 ### =========================================================================================================================================
 ## Test
