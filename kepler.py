@@ -32,7 +32,7 @@ from datetime import date
 from pathlib import Path
 import os
 from math import *
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 ## ===========================================
 # Get the directory containing the current script
@@ -76,6 +76,14 @@ def get_celestrak_tle(norad_id):
 
 
 # 2. parse the tle(s)
+
+def epoch_to_datetime(epoch):
+    year = int(str(epoch)[:2])
+    year = 2000 + year if year < 57 else 1900 + year
+    day = float(str(epoch)[2:]) # day of the year
+    # 1/1 is 1.0, so subtract 1
+    return datetime(year, 1, 1, tzinfo=timezone.utc) + timedelta(days=day - 1)
+
 d2r = pi/180 # degree to radian
 def tle_parser(tle_list):
     satellite_list = []
@@ -87,26 +95,26 @@ def tle_parser(tle_list):
 
                 # Line 1 Kepler orbital elements
 
-                "epoch" : float(tle_list[i+1][18:32]), #example, columns 18-32   
+                "epoch" : epoch_to_datetime(float(tle_list[i+1][18:32])), #example, columns 18-32   
                 
                 # Line 2 Kepler orbital elements
 
                 "inclination_deg": float(tle_list[i+2][8:16]),
-                "inclination_rad": sat_tle_dict["inclination_deg"]*d2r,
+                "inclination_rad": float(tle_list[i+2][8:16])*d2r,
 
                 "raan_deg": float(tle_list[i+2][17:25]),
-                "raan_rad": sat_tle_dict["raan_deg"]*d2r, 
+                "raan_rad": float(tle_list[i+2][17:25])*d2r, 
 
                 "eccentricity": float("0." + tle_list[i+2][26:33].strip()),
 
                 "arg_perigee_deg": float(tle_list[i+2][34:42]),
-                "arg_perigee_rad": sat_tle_dict["arg_perigee_deg"]*d2r,
+                "arg_perigee_rad": float(tle_list[i+2][34:42])*d2r,
 
                 "mean_anomaly_deg": float(tle_list[i+2][43:51]),
-                "mean_anomaly_rad": sat_tle_dict["mean_anomaly_deg"]*d2r,
+                "mean_anomaly_rad": float(tle_list[i+2][43:51])*d2r,
 
                 "mean_motion_revs_per_day": float(tle_list[i+2][52:63]),
-                "mean_motion_rads_per_sec": sat_tle_dict["mean_motion_revs_per_day"]*2*pi/84600
+                "mean_motion_rads_per_sec": float(tle_list[i+2][52:63])*2*pi/86400
             }
 
         satellite_list.append(sat_tle_dict)
@@ -117,37 +125,31 @@ def tle_parser(tle_list):
     else:
         return satellite_list
 
-def epoch_to_datetime(epoch):
-    year = int(str(epoch)[:2])
-    year = 2000 + year if year < 57 else 1900 + year
-    day = float(str(epoch)[2:]) # day of the year
-    # 1/1 is 1.0, so subtract 1
-    sec = (day - 1)*86400 # second of the year
-    return datetime(year, 1, 1, tzinfo=timezone.utc).timestamp() + sec # seconds into the epoch year (ex., seconds past 0000 1/1/2026 UTC)
-
 mu = 398600.4418 #km^3/s^2; Earth's gravatational parameter
 def propogate_kepler(sat_tle_dict, t):
     # Parsed TLE orbital elements
     n = sat_tle_dict["mean_motion_rads_per_sec"]
     t0 = sat_tle_dict["epoch"]
-    M0 = sat_tle_dict["mean_motion_rads_per_sec"]
+    M0 = sat_tle_dict["mean_anomaly_rad"]
     e = sat_tle_dict["eccentricity"]
 
     # 1. Semi-major axis at time t
     a = (mu/n**2)**(1/3)
     # 2. Mean anomaly at time t
-    dt = t.timestamp() - t0
+    dt = (t - t0).total_seconds() 
     M = (M0 + n*dt) % (2*pi)
 
     # Newton-Raphson iteration
     # 3. Initial guess: E0 = M (for near circular orbits (our assumption) this converges in 2-4 iterations)
-    E0 = M 
-    for _ in range(100):
-       E1 = E0 - ((E0 - e*sin(E0) - M)/(1 - e*cos(E0)))
-       E0 -= E1
-       if abs(E1) < 1e-12:
+    E = M
+    for _ in range(50):
+       f = E - e*sin(E) - M
+       f_prime = 1.0 - e*cos(E)
+       delta = f/f_prime
+       E -= delta
+       if abs(delta) < 1e-12:
            break
-    return E0
+    return E
 
 def tle_to_eci(sat_tle_dict, t):
     # Parsed TLE orbital elements
@@ -162,19 +164,37 @@ def tle_to_eci(sat_tle_dict, t):
     # 1. Semi-major axis at time t
     a = (mu/n**2)**(1/3)
     # 2. Mean anomaly at time t
-    dt = t.timestamp() - t0
+    dt = (t - t0).total_seconds() 
     M = (M0 + n*dt) % (2*pi)
 
     # 3. Kepler's Equation
     E = propogate_kepler(sat_tle_dict, t)
 
     # 4. 2-D orbital plane corrdinates 
-    nu = 
+    v = 2* atan2(sqrt(1 + e)*sin(E/2), sqrt(1 - e)*cos(E/2))
+    r = a*(1 - e*cos(E))
+
+    x_orb = r*cos(v)
+    y_orb = r*sin(v)
+
+    # 5. Rotate the 3-D ECI frame
+    X = x_orb*(cos(raan)*cos(argp) - sin(raan)*sin(argp)*cos(i))-y_orb*(cos(raan)*sin(argp) + sin(raan)*cos(argp)*cos(i))
+    Y = x_orb*(sin(raan)*cos(argp) + cos(raan)*sin(argp)*cos(i))-y_orb*(sin(raan)*sin(argp) - cos(raan)*cos(argp)*cos(i))
+    Z = x_orb*(sin(argp)*sin(i)) + y_orb*(cos(argp)*sin(i))
+
+    return X, Y, Z
 
 
 ### =========================================================================================================================================
 ## Test
 
-tle = get_celestrak_tle(norad_id = norad_id)
-dict_ = tle_parser(tle)
-print(dict_)
+tle0 = "ISS (ZARYA)"
+tle1 = "1 25544U 98067A   26364.50000000  .00016717  00000-0  10270-3 0  9005"
+tle2 = "2 25544  51.6400 208.9163 0006703  35.7921  85.1234 15.50000000480001"
+tle = [tle0,tle1,tle2]
+
+tle = tle_parser(tle)
+
+now = datetime(2026, 12, 30, 16, 0, 0, tzinfo=timezone.utc)
+x, y, z = tle_to_eci(tle, now)
+print(f"ECI Position (km): X={x:.2f}, Y={y:.2f}, Z={z:.2f}")
