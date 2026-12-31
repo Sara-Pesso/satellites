@@ -126,7 +126,7 @@ def tle_parser(tle_list):
         return satellite_list
 
 mu = 398600.4418 #km^3/s^2; Earth's gravatational parameter
-def propogate_kepler(sat_tle_dict, t):
+def propogate_kepler(sat_tle_dict, t: datetime):
     # Parsed TLE orbital elements
     n = sat_tle_dict["mean_motion_rads_per_sec"]
     t0 = sat_tle_dict["epoch"]
@@ -151,7 +151,7 @@ def propogate_kepler(sat_tle_dict, t):
            break
     return E
 
-def tle_to_eci(sat_tle_dict, t):
+def tle_to_eci(sat_tle_dict, t: datetime):
     # Parsed TLE orbital elements
     t0 = sat_tle_dict["epoch"]
     i = sat_tle_dict["inclination_rad"]
@@ -184,6 +184,31 @@ def tle_to_eci(sat_tle_dict, t):
 
     return X, Y, Z
 
+def j_date(date: datetime): # Julian date: count of days (including a fraction/decimal for the time of day) since 1200 1/1/4713 BC (UTC)
+    if date.tzinfo is None:
+        date = date.replace(tzinfo=timezone.utc)
+    else:
+        date = date.astimezone(timezone.utc)
+
+    # Unix Epoch (1/1/1970 0000) is Julian date = 2440587.5
+    unix_jd = 2440587.5
+    return (date.timestamp()/86400) + unix_jd
+
+j2000 = 2451545
+j_century = 365.25 * 10
+def gmst_rad(date: datetime):
+    jd = j_date(date)
+    date_t = jd - j2000
+    t = date_t /  j_century
+    gmst_deg = (
+        280.46061837
+        + 360.98564736629 * date_t
+        + 0.000387933 * (t ** 2)
+        - (t ** 3) / 38710000.0
+    ) % 360.0
+    return radians(gmst_deg)
+
+def obs_eci():
 
 ### =========================================================================================================================================
 ## Test
@@ -195,6 +220,13 @@ tle = [tle0,tle1,tle2]
 
 tle = tle_parser(tle)
 
-now = datetime(2026, 12, 30, 16, 0, 0, tzinfo=timezone.utc)
-x, y, z = tle_to_eci(tle, now)
-print(f"ECI Position (km): X={x:.2f}, Y={y:.2f}, Z={z:.2f}")
+obs_time = datetime(2026, 12, 30, 16, 0, 0, tzinfo=timezone.utc)
+# x, y, z = tle_to_eci(tle, obs_time)
+# print(f"ECI Position (km): X={x:.2f}, Y={y:.2f}, Z={z:.2f}")
+
+### ECI -->  ECEF --> AZ/EL
+obs_lat, obs_lon, obs_alt = 38.0293, -78.4767, 0.15  # deg, deg, km
+
+# sat_pos_eci = tle_to_eci(tle, obs_time)
+
+print(j_date(obs_time))
