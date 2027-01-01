@@ -1,29 +1,6 @@
-### Marimo Script
+### Satellite Geometry (Marimo Script)
 # Marimo doesn't support tkinter applications. So, this is a script that just does the calculations and the animation. 
-
-user_address = "6594 Esmont Road Keene VA 22946"
-
-# UTC tiem zone
-syear = 2026
-smonth = 12 
-sday = 19 
-shour = 11
-sminute = 4
-ssecond = 00
-
-eyear = 2026
-emonth = 12 
-eday = 19 
-ehour = 11
-eminute = 11
-esecond = 00
-
-sat_name_str = "ISS (ZARYA)"
-norad_id = 25544
-sat_int = 1 # sec
-
-#TODO: remove logging from terminal and actually make some log files
-
+# Sara Pessognelli 1/1/2027
 #########################################################################################
 
 import requests
@@ -42,7 +19,7 @@ os.chdir(script_dir)
 ## ============================================
 
 #########################################################################################
-# 1. pull tle from celestrak
+# 1. Pull the TLE from Celestrak, or from the ./TLE directory if already pulled for today!
 
 def get_celestrak_tle(norad_id):
     print("Selected Satellite NORAD ID: ", norad_id)
@@ -74,7 +51,7 @@ def get_celestrak_tle(norad_id):
     return tle
 
 
-# 2. parse the tle(s)
+# 2. Parse the TLE(s)
 
 def epoch_to_datetime(epoch):
     year = int(str(epoch)[:2])
@@ -265,21 +242,46 @@ def azel(sat_eci, lat, lon, alt, date):
     return az, el, slant
 
 ### =========================================================================================================================================
-## Test
+### USER INPUTS ###
+### =========================================================================================================================================
+### =========================================================================================================================================
 
+# ## Uncomment for local use!
+# user_address = "Type in your address or ZIP code here!"
+# norad_id = 25544
+# tle = get_celestrak_tle(norad_id=norad_id)
+
+### =========================================================================================================================================
+
+## Example TLE and observer LLA compatible with Marimo (Python embedded in blog)
+## Comment out for local use!
 tle0 = "ISS (ZARYA)"
 tle1 = "1 25544U 98067A   26364.50000000  .00016717  00000-0  10270-3 0  9005"
 tle2 = "2 25544  51.6400 208.9163 0006703  35.7921  85.1234 15.50000000480001"
 tle = [tle0,tle1,tle2]
-
-tle = tle_parser(tle)
-
-obs_time = datetime(2026, 12, 30, 16, 0, 0, tzinfo=timezone.utc)
 obs_lat, obs_lon, obs_alt = 38.0293, -78.4767, 0.15  # deg, deg, km
 
-sat_pos_eci = tle_to_eci(tle, obs_time)
+### =========================================================================================================================================
 
+# UTC time zone
+# User can change the date and time!
+## NOTE: TLEs "expire"-- they are really only accurate for short periods on either side of their epoch.
+year = 2026
+month = 12 
+day = 30
+hour = 16
+minute = 0
+second = 0
+
+### =========================================================================================================================================
+# Start Calculations:
+tle = tle_parser(tle)
+obs_time = datetime(year=year, month=month, day=day, hour=hour, minute=minute, second=second, tzinfo=timezone.utc)
+sat_pos_eci = tle_to_eci(tle, obs_time)
 az, el, slant_range = azel(sat_pos_eci, obs_lat, obs_lon, obs_alt, obs_time)
 
+### =========================================================================================================================================
+## OUTPUTS:
+### =========================================================================================================================================
 print(f"ECI Position (km): X={sat_pos_eci[0]:.2f}, Y={sat_pos_eci[1]:.2f}, Z={sat_pos_eci[2]:.2f}")
 print(f"Azimuth: {az:.2f} deg | Elevation: {el:.2f} deg | Range: {slant_range:.2f} km")
