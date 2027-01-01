@@ -236,6 +236,34 @@ def obs_eci(lat, lon, alt, date):
 
     return x, y, z
 
+def azel(sat_eci, lat, lon, alt, date):
+    obs_eci = obs_eci(lat, lon, alt)
+
+    # LOS vector
+    dx = sat_eci[0] - obs_eci[0]
+    dy = sat_eci[1] - obs_eci[1]
+    dz = sat_eci[2] - obs_eci[2]
+
+    # Rotate LOS vector from ECI --> ECEF
+    theta = gmst_rad(date)
+    dx = cos(theta)*dx + sin(theta)*dy
+    dy = -sin(theta)*dx + cos(theta)*dy
+    # dz = dz
+    
+    # Rotate ECEF --> topocentric ENU 
+    lat = radians(lat)
+    lon = radians(lon)
+
+    E = -sin(lon)*dx + cos(lon)*dy
+    N = -sin(lat)*cos(lon)*dx - sin(lat)*sin(lon)*dy + cos(lat)*dz
+    U = cos(lat)*cos(lon)*dx + cos(lat)*sin(lon)*dy + sin(lat)*dz
+
+    # ENU --> Azimuth, elevation, range
+    slant = sqrt(E**2 + N**2 + U**2) # km
+    az = degrees(atan2(E,N)) % 360 # degrees
+    el = degrees(asin(max(-1, min(1, U/slant)))) # degrees
+
+    return az, el, slant
 
 ### =========================================================================================================================================
 ## Test
