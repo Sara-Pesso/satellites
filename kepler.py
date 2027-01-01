@@ -215,13 +215,21 @@ F_wgs84 = 1.0 / 298.257223563 # WGS84 Earth flattening
 E2_wgs84 =  F_wgs84 * (2.0 - F_wgs84)
 
 def obs_eci(lat, lon, alt, date):
-    lat = radians(lat)
-    lon = radians(lon)
+    lat = radians(lat) # rads
+    lon = radians(lon) # rads
+    # alt (km)
 
     # Prime vertical radius of curvature
     n = re/sqrt(1 - E2_wgs84*sin(lat)**2)
 
     # Geodetic (ECI) --> ECEF (km)
+    ## ECEF
+    x = (n + alt)*cos(lat)*cos(lon)
+    y = (n + alt)*cos(lat)*sin(lon)
+    z = (n*(1 - E2_wgs84) + alt)*sin(lat)
+
+    # Rotate ECEF --> ECI around the z-axiz by GMST
+    theta = gmst_rad(date)
     x = 
     y = 
     z = 
