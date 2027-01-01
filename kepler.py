@@ -230,9 +230,11 @@ def obs_eci(lat, lon, alt, date):
 
     # Rotate ECEF --> ECI around the z-axiz by GMST
     theta = gmst_rad(date)
-    x = 
-    y = 
-    z = 
+    x = cos(theta)*x - sin(theta)*y
+    y = cos(theta)*x + cos(theta)*y
+    # z = z
+
+    return x, y, z
 
 
 ### =========================================================================================================================================
