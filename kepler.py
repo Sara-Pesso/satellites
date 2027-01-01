@@ -26,7 +26,6 @@ sat_int = 1 # sec
 
 #########################################################################################
 
-from csv import DictReader
 import requests
 from datetime import date
 from pathlib import Path
@@ -194,8 +193,8 @@ def j_date(date: datetime): # Julian date: count of days (including a fraction/d
     unix_jd = 2440587.5
     return (date.timestamp()/86400) + unix_jd
 
-j2000 = 2451545
-j_century = 365.25 * 10
+j2000 = 2451545.0
+j_century = 365.25 * 100
 def gmst_rad(date: datetime):
     jd = j_date(date)
     date_t = jd - j2000
@@ -214,13 +213,13 @@ re = 6378.137 # WGS84 Equatorial radius (km)
 F_wgs84 = 1.0 / 298.257223563 # WGS84 Earth flattening
 E2_wgs84 =  F_wgs84 * (2.0 - F_wgs84)
 
-def obs_eci(lat, lon, alt, date):
+def eci(lat, lon, alt, date):
     lat = radians(lat) # rads
     lon = radians(lon) # rads
     # alt (km)
 
     # Prime vertical radius of curvature
-    n = re/sqrt(1 - E2_wgs84*sin(lat)**2)
+    n = re/sqrt(1 - E2_wgs84*(sin(lat)**2))
 
     # Geodetic (ECI) --> ECEF (km)
     ## ECEF
@@ -230,14 +229,14 @@ def obs_eci(lat, lon, alt, date):
 
     # Rotate ECEF --> ECI around the z-axiz by GMST
     theta = gmst_rad(date)
-    x = cos(theta)*x - sin(theta)*y
-    y = cos(theta)*x + cos(theta)*y
-    # z = z
+    x_eci = cos(theta)*x - sin(theta)*y
+    y_eci = sin(theta)*x + cos(theta)*y
+    z_eci = z
 
-    return x, y, z
+    return x_eci, y_eci, z_eci
 
 def azel(sat_eci, lat, lon, alt, date):
-    obs_eci = obs_eci(lat, lon, alt)
+    obs_eci = eci(lat, lon, alt, date)
 
     # LOS vector
     dx = sat_eci[0] - obs_eci[0]
@@ -246,17 +245,17 @@ def azel(sat_eci, lat, lon, alt, date):
 
     # Rotate LOS vector from ECI --> ECEF
     theta = gmst_rad(date)
-    dx = cos(theta)*dx + sin(theta)*dy
-    dy = -sin(theta)*dx + cos(theta)*dy
-    # dz = dz
+    dx_ecef = cos(theta)*dx + sin(theta)*dy
+    dy_ecef = -sin(theta)*dx + cos(theta)*dy
+    dz_ecef = dz
     
     # Rotate ECEF --> topocentric ENU 
     lat = radians(lat)
     lon = radians(lon)
 
-    E = -sin(lon)*dx + cos(lon)*dy
-    N = -sin(lat)*cos(lon)*dx - sin(lat)*sin(lon)*dy + cos(lat)*dz
-    U = cos(lat)*cos(lon)*dx + cos(lat)*sin(lon)*dy + sin(lat)*dz
+    E = -sin(lon)*dx_ecef + cos(lon)*dy_ecef
+    N = -sin(lat)*cos(lon)*dx_ecef - sin(lat)*sin(lon)*dy_ecef + cos(lat)*dz_ecef
+    U = cos(lat)*cos(lon)*dx_ecef + cos(lat)*sin(lon)*dy_ecef + sin(lat)*dz_ecef
 
     # ENU --> Azimuth, elevation, range
     slant = sqrt(E**2 + N**2 + U**2) # km
@@ -276,12 +275,11 @@ tle = [tle0,tle1,tle2]
 tle = tle_parser(tle)
 
 obs_time = datetime(2026, 12, 30, 16, 0, 0, tzinfo=timezone.utc)
-# x, y, z = tle_to_eci(tle, obs_time)
-# print(f"ECI Position (km): X={x:.2f}, Y={y:.2f}, Z={z:.2f}")
-
-### ECI -->  ECEF --> AZ/EL
 obs_lat, obs_lon, obs_alt = 38.0293, -78.4767, 0.15  # deg, deg, km
 
-# sat_pos_eci = tle_to_eci(tle, obs_time)
+sat_pos_eci = tle_to_eci(tle, obs_time)
 
-print(j_date(obs_time))
+az, el, slant_range = azel(sat_pos_eci, obs_lat, obs_lon, obs_alt, obs_time)
+
+print(f"ECI Position (km): X={sat_pos_eci[0]:.2f}, Y={sat_pos_eci[1]:.2f}, Z={sat_pos_eci[2]:.2f}")
+print(f"Azimuth: {az:.2f} deg | Elevation: {el:.2f} deg | Range: {slant_range:.2f} km")
